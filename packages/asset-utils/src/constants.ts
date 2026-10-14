@@ -209,3 +209,20 @@ export const renderableBlockEntityModelTextures = [
   (resourceLocation) =>
     `assets/minecraft/textures/entity/${resourceLocation}.png`,
 )
+
+export const blockRenderablesRescanList: Record<string, string[]> = {
+  '1.21.4': [
+    'acacia',
+    'bamboo',
+    'birch',
+    'cherry',
+    'crimson',
+    'dark_oak',
+    'jungle',
+    'mangrove',
+    'oak',
+    'pale_oak',
+    'spruce',
+    'warped',
+  ].map((d) => `${d}_sign`),
+}

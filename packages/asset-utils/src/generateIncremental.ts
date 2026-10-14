@@ -18,6 +18,7 @@ import {
 } from './types'
 import { IconAtlasGeneratorConfig, VersionMetadata } from '@depl/shared'
 import {
+  blockRenderablesRescanList as blockRenderablesRescanListAll,
   blockstatesDefaultValues,
   renderableBlockEntityModelTextures,
 } from './constants'
@@ -340,13 +341,22 @@ for (const versionToDownload of versions) {
   // 이 모델들은 하드코딩되어있기 때문에 별도로 처리해줘야 함
   // https://minecraft.fandom.com/wiki/Model#Objects_which_cannot_be_remodelled
   const renderableBlocks: string[] = []
+  const blockRenderablesRescanList =
+    blockRenderablesRescanListAll[versionId] ?? []
   for (const blockNameWithPrefix of Object.keys(generatedBlocksJson)) {
     const blockName = stripMinecraftPrefix(blockNameWithPrefix)
     let canRender: boolean = false
+    const shouldRescan = blockRenderablesRescanList.includes(blockName)
 
-    if (blockName in blockRenderables) {
+    if (blockName in blockRenderables && !shouldRescan) {
       canRender = blockRenderables[blockName]
     } else {
+      if (shouldRescan) {
+        console.log(
+          `[BlockListGen] rescanning renderable of block ${blockName}`,
+        )
+      }
+
       const blockstateFile = JSON.parse(
         await readFile(
           pathJoin(
