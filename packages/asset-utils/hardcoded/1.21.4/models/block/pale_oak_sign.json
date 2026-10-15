@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_sign",
+  "textures": {
+    "all": "minecraft:entity/signs/pale_oak",
+    "particle": "minecraft:block/pale_oak_planks"
+  }
+}

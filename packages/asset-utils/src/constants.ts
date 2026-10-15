@@ -200,6 +200,20 @@ export const renderableBlockEntityModelTextures = [
   // player_head
   'player/slim/steve',
 
+  // 1.21.4+ signs
+  'signs/acacia',
+  'signs/bamboo',
+  'signs/birch',
+  'signs/cherry',
+  'signs/crimson',
+  'signs/dark_oak',
+  'signs/jungle',
+  'signs/mangrove',
+  'signs/oak',
+  'signs/pale_oak',
+  'signs/spruce',
+  'signs/warped',
+
   // copper_golem (statue)
   'copper_golem/copper_golem',
   'copper_golem/exposed_copper_golem',
