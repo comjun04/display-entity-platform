@@ -12,8 +12,11 @@ import { getTextureColor } from '@/lib/utils'
 import { useCacheStore } from '@/stores/cacheStore'
 import { useProjectStore } from '@/stores/projectStore'
 
+import { getLogger } from '../logger'
 import { AssetFileInfosCache } from './assetFileInfo'
 import { stripSecondHeadLayer } from './player-head'
+
+const logger = getLogger('resources/material')
 
 const materialLoadMutexMap = new Map<string, Mutex>()
 
@@ -21,6 +24,7 @@ type TextureData =
   | {
       type: 'vanilla'
       resourceLocation: string
+      size?: [number, number]
     }
   | {
       type: 'player_head'
@@ -208,11 +212,25 @@ export async function loadTextureImage(textureData: TextureData) {
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')!
 
-    const { width } = img
-    canvas.width = width
+    // use provided textureSize value as canvas size
+    // because some block entities have non-1:1 scale texture size
+    // despite this field is not defined officially, it is used in blockbench and easy to maintain
+    const textureSize =
+      textureData.type === 'vanilla' ? (textureData.size ?? [16, 16]) : [64, 64]
+
+    const { width: imgWidth } = img
+    if (imgWidth < textureSize[0]) {
+      logger.warn(
+        'loadTextureImage(): image width is smaller than provided textureSize width',
+        textureData,
+      )
+    }
+
     // 애니메이션이 있는 블록들은 세로로 각 애니메이션 프레임을 붙여놨으므로
     // 맨 처음 프레임만 잘라서 로드
-    canvas.height = width
+
+    canvas.width = textureSize[0]
+    canvas.height = textureSize[1]
 
     ctx.drawImage(
       img,

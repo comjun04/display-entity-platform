@@ -48,6 +48,7 @@ export type LoadModelMaterialsArgs = {
   modelResourceLocation: string
   elements: ModelElement[]
   textures: ModelData['textures']
+  textureSize?: [number, number]
   isItemModel: boolean
   playerHeadData?: {
     textureData: NonNullable<PlayerHeadProperties['texture']>
@@ -65,6 +66,7 @@ export async function loadModelMaterials({
   modelResourceLocation,
   elements,
   textures,
+  textureSize,
   isItemModel,
   playerHeadData,
 }: LoadModelMaterialsArgs) {
@@ -124,11 +126,13 @@ export async function loadModelMaterials({
                   // fallback
                   type: 'vanilla',
                   resourceLocation: 'entity/player/slim/steve',
+                  size: textureSize ?? [64, 64],
                 }
           : {
               // not player_head
               type: 'vanilla',
               resourceLocation: textureResourceLocation,
+              size: textureSize,
             },
         modelResourceLocation,
         elementName: element.name,
@@ -143,6 +147,7 @@ export type LoadModelMeshArgs = {
   modelResourceLocation: string
   elements: ModelElement[]
   textures: ModelData['textures']
+  textureSize?: [number, number]
   entityKind: 'block' | 'item'
   isItemModel: boolean
   isBlockShapedItemModel: boolean
@@ -156,6 +161,7 @@ export async function generateModelMeshIngredients({
   modelResourceLocation,
   elements,
   textures,
+  textureSize,
   entityKind,
   isItemModel,
   isBlockShapedItemModel,
@@ -246,11 +252,13 @@ export async function generateModelMeshIngredients({
                   // fallback
                   type: 'vanilla',
                   resourceLocation: 'entity/player/slim/steve',
+                  size: textureSize ?? [64, 64],
                 }
           : {
               // not player_head
               type: 'vanilla',
               resourceLocation: textureResourceLocation,
+              size: textureSize,
             },
         modelResourceLocation,
         elementName: element.name,

@@ -500,6 +500,7 @@ async function prepareMeshIngredients(
     modelResourceLocation: resourceLocation,
     elements: modelData.elements,
     textures: modelData.textures,
+    textureSize: modelData.textureSize,
     entityKind,
     isItemModel,
     isBlockShapedItemModel,

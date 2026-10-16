@@ -63,6 +63,7 @@ export async function preloadResources(entities: DisplayEntity[]) {
         modelResourceLocation: applyModelInfo.model,
         elements: data.elements,
         textures: data.textures,
+        textureSize: data.textureSize,
         isItemModel: false,
         playerHeadData:
           applyModelInfo.playerHeadTextureData != null
