@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_attached_hanging_sign",
+  "textures": {
+    "0": "minecraft:entity/signs/hanging/mangrove",
+    "particle": "minecraft:block/mangrove_planks"
+  }
+}

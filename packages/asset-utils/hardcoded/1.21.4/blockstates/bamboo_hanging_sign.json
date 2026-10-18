@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "minecraft:block/bamboo_attached_hanging_sign"
+    }
+  }
+}

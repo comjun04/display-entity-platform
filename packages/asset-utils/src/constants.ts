@@ -17,6 +17,21 @@ export const colors = [
   'yellow',
 ]
 
+export const woodVariants = [
+  'acacia',
+  'bamboo',
+  'birch',
+  'cherry',
+  'crimson',
+  'dark_oak',
+  'jungle',
+  'mangrove',
+  'oak',
+  'pale_oak',
+  'spruce',
+  'warped',
+]
+
 export const blockstatesDefaultValues: Record<
   string,
   Record<string, string>
@@ -200,19 +215,11 @@ export const renderableBlockEntityModelTextures = [
   // player_head
   'player/slim/steve',
 
-  // 1.21.4+ signs
-  'signs/acacia',
-  'signs/bamboo',
-  'signs/birch',
-  'signs/cherry',
-  'signs/crimson',
-  'signs/dark_oak',
-  'signs/jungle',
-  'signs/mangrove',
-  'signs/oak',
-  'signs/pale_oak',
-  'signs/spruce',
-  'signs/warped',
+  // signs, hanging signs (renderable from 1.21.4+)
+  ...woodVariants.flatMap((variant) => [
+    `signs/${variant}`,
+    `signs/hanging/${variant}`,
+  ]),
 
   // copper_golem (statue)
   'copper_golem/copper_golem',
@@ -225,18 +232,5 @@ export const renderableBlockEntityModelTextures = [
 )
 
 export const blockRenderablesRescanList: Record<string, string[]> = {
-  '1.21.4': [
-    'acacia',
-    'bamboo',
-    'birch',
-    'cherry',
-    'crimson',
-    'dark_oak',
-    'jungle',
-    'mangrove',
-    'oak',
-    'pale_oak',
-    'spruce',
-    'warped',
-  ].map((d) => `${d}_sign`),
+  '1.21.4': woodVariants.flatMap((d) => [`${d}_sign`, `${d}_hanging_sign`]),
 }

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_attached_hanging_sign",
+  "textures": {
+    "0": "minecraft:entity/signs/hanging/pale_oak",
+    "particle": "minecraft:block/pale_oak_planks"
+  }
+}
