@@ -159,6 +159,10 @@ export const useItemsModel = (
                   return [model.base]
                 }
 
+                case 'minecraft:conduit': {
+                  return ['minecraft:item/conduit']
+                }
+
                 case 'minecraft:head': {
                   const itemSuffix =
                     model.model.kind === 'skeleton' ||
