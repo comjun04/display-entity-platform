@@ -74,6 +74,13 @@ export const useItemsModel = (
                       return when.includes('15') // light level 15
                     }
 
+                    if (
+                      itemType.endsWith('copper_golem_statue') &&
+                      model.block_state_property === 'copper_golem_pose'
+                    ) {
+                      return false // force to use fallback model
+                    }
+
                     logger.warn(
                       `Unhandled minecraft:select block_state property: ${model.property}`,
                     )
@@ -161,6 +168,41 @@ export const useItemsModel = (
 
                 case 'minecraft:conduit': {
                   return ['minecraft:item/conduit']
+                }
+
+                case 'minecraft:copper_golem_statue': {
+                  const regex = semverSatisfies(targetGameVersion, '>=26.1')
+                    ? /^.+\/copper_golem(?:_(\w+))?\.png$/g // 26.1+ copper_golem_<type>
+                    : /^.+\/(?:(\w+)_)?copper_golem\.png$/g // ~1.21.11 <type>_copper_golem
+                  const match = regex.exec(model.model.texture)
+                  if (match == null) {
+                    logger.error(
+                      'Failed to extract special minecraft:copper_golem_statue type',
+                    )
+                    return null
+                  }
+                  const copperGolemType = match[1] ?? ''
+                  if (
+                    ![
+                      '',
+                      'exposed',
+                      'oxidized',
+                      'weathered',
+                      'waxed',
+                      'waxed_exposed',
+                      'waxed_oxidized',
+                      'waxed_weathered',
+                    ].includes(copperGolemType)
+                  ) {
+                    logger.error(
+                      'Unexpected type for minecraft:copper_golem_statue',
+                    )
+                    return null
+                  }
+
+                  const text =
+                    copperGolemType.length > 0 ? copperGolemType + '_' : ''
+                  return [`minecraft:item/${text}copper_golem_statue`]
                 }
 
                 case 'minecraft:head': {

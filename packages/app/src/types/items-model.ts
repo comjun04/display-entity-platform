@@ -196,7 +196,7 @@ export type ItemsModelSpecialModelType =
       openness?: number
     }
   | {
-      type: 'copper_golem_statue'
+      type: 'minecraft:copper_golem_statue'
       pose: 'sitting' | 'running' | 'star' | 'standing'
       texture: string
     }
