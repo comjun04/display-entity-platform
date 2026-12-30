@@ -617,6 +617,17 @@ async function downloadAsDatapack(
     throw new Error('Invalid game version id')
   }
 
+  const { datapackVersion } = gameVersionData
+  // Minecraft 1.21 (pack format 48) renamed the function directory.
+  const functionFolder = datapackVersion >= 48 ? 'function' : 'functions'
+  const functionPath = `data/${options.namespace}/${functionFolder}`
+  // The newer pack metadata requires both bounds. Integer bounds cover all
+  // minor versions of the selected major pack version.
+  const packFormats =
+    datapackVersion >= 82
+      ? { min_format: datapackVersion, max_format: datapackVersion }
+      : { pack_format: datapackVersion }
+
   const JSZip = (await import('jszip')).default // use dynamic import to load module only when needed
   const zip = new JSZip()
   zip.file(
@@ -625,7 +636,7 @@ async function downloadAsDatapack(
       {
         pack: {
           description: '',
-          pack_format: gameVersionData.datapackVersion,
+          ...packFormats,
         },
       },
       null,
@@ -633,14 +644,8 @@ async function downloadAsDatapack(
     ),
   )
 
-  zip.file(
-    `data/function/${options.namespace}/summon.mcfunction`,
-    commands.summon.join('\n'),
-  )
-  zip.file(
-    `data/function/${options.namespace}/remove.mcfunction`,
-    commands.remove.join('\n'),
-  )
+  zip.file(`${functionPath}/summon.mcfunction`, commands.summon.join('\n'))
+  zip.file(`${functionPath}/remove.mcfunction`, commands.remove.join('\n'))
 
   const blob = await zip.generateAsync({
     type: 'blob',
