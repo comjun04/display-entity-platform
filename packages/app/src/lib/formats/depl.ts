@@ -24,6 +24,15 @@ export function importDeplProjectFrom(items: DisplayEntitySaveDataItem[]) {
     return itemList.map((item) => {
       const id = nanoid(16)
 
+      // Three.js can silently produce NaN transforms from a truncated matrix.
+      if (
+        !Array.isArray(item.transforms) ||
+        item.transforms.length !== 16 ||
+        !item.transforms.every(Number.isFinite)
+      ) {
+        throw new Error('Invalid DEPL entity transform')
+      }
+
       tempMatrix4.fromArray(item.transforms)
       tempMatrix4.decompose(tempPositionVec, tempQuaternion, tempScaleVec)
       const position = tempPositionVec.toArray()
@@ -130,6 +139,8 @@ export function importDeplProjectFrom(items: DisplayEntitySaveDataItem[]) {
           shadow: item.shadow,
           textOpacity: item.textOpacity,
         })
+      } else {
+        throw new Error('Unsupported DEPL entity kind')
       }
 
       return id

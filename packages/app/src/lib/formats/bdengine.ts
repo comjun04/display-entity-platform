@@ -121,11 +121,15 @@ export async function importBDEngineProjectFrom(saveData: BDEngineSaveData) {
               const canvas = document.createElement('canvas')
               const ctx = canvas.getContext('2d')!
               // we need to load image asynconously to ensure image data is fully loaded before processing
-              const image = await new Promise<HTMLImageElement>((resolve) => {
-                const img = new Image()
-                img.onload = () => resolve(img)
-                img.src = item.paintTexture!
-              })
+              const image = await new Promise<HTMLImageElement>(
+                (resolve, reject) => {
+                  const img = new Image()
+                  img.onload = () => resolve(img)
+                  img.onerror = () =>
+                    reject(new Error('Invalid player head paint texture'))
+                  img.src = item.paintTexture!
+                },
+              )
 
               ctx.drawImage(image, 0, 0, 64, 64)
               const imageData = ctx.getImageData(0, 0, 64, 64)

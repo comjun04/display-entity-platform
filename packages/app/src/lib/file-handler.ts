@@ -6,7 +6,6 @@ import { LatestGameVersion, LegacyHardcodedGameVersion } from '@/constants'
 import { decodeBase64ToBinary, downloadFile, gunzip, gzip } from '@/lib/utils'
 import { useDisplayEntityStore } from '@/stores/displayEntityStore'
 import { useEditorStore } from '@/stores/editorStore'
-import { useHistoryStore } from '@/stores/historyStore'
 import { useProjectStore } from '@/stores/projectStore'
 import type { BDEngineSaveData, DisplayEntitySaveDataItem } from '@/types/base'
 
@@ -61,26 +60,35 @@ export function openFileFromUserSelect() {
   inputElement.click()
 }
 
+/**
+ * Open a saved project, replacing the current project only after conversion
+ * succeeds and the user accepts any discard prompt.
+ */
 export async function openFromFile(file: Blob) {
-  // first clear current project and reset editor
-  const projectCleared = await clearProject()
-  if (!projectCleared) {
-    logger.warn(
-      'Project not cleared for some reason. Stopping file opening sequence.',
-    )
-    return false
-  }
-
   try {
     // first try to open as depl project
-    const isDeplProject = await openProjectFile(file)
-    if (isDeplProject) return
-
+    const deplProject = await readDeplProject(file)
     // if not, try to open with bdengine file
-    const isBDEProject = await importFromBDE(file)
-    if (isBDEProject) return
+    const project = deplProject ?? (await readBDEngineProject(file))
+    if (project == null) {
+      toast.error(t(($) => $.toast.unsupportedFile))
+      return
+    }
 
-    toast.error(t(($) => $.toast.unsupportedFile))
+    // Defer clearing the scene and undo history until the incoming data is ready.
+    if (!(await clearProject())) return false
+
+    const { setTargetGameVersion, setProjectName, setMainNBT } =
+      useProjectStore.getState()
+    setTargetGameVersion(project.targetGameVersion)
+    setProjectName(project.projectName)
+    setMainNBT(project.mainNBT)
+    useDisplayEntityStore.getState().bulkImport(project.entities)
+
+    if (deplProject == null) {
+      // Resource loaders read the target version from the active project.
+      void preloadResources([...project.entities.values()]).catch(console.error)
+    }
   } catch (err) {
     logger.error(err)
     toast.error(
@@ -89,18 +97,18 @@ export async function openFromFile(file: Blob) {
   }
 }
 
-async function openProjectFile(file: Blob): Promise<boolean> {
+async function readDeplProject(file: Blob) {
   if (file.size < 10) {
     logger.error(
       'Cannot open project file: cannot extract file header, file too small',
     )
-    return false
+    return null
   }
 
   const magic = await file.slice(0, 4).text()
   if (magic !== FILE_MAGIC) {
     logger.error('Cannot open project file: project file magic does not match')
-    return false
+    return null
   }
 
   const versionArrayBuffer = await file.slice(4, 8).arrayBuffer()
@@ -110,7 +118,7 @@ async function openProjectFile(file: Blob): Promise<boolean> {
     logger.error(
       `Cannot open project file (version ${version}) higher than supported version ${FILE_VERSION}`,
     )
-    return false
+    throw new Error(`Unsupported DEPL file version: ${version}`)
   }
 
   const saveDataString = await gunzip(file.slice(8), 'text')
@@ -119,38 +127,41 @@ async function openProjectFile(file: Blob): Promise<boolean> {
 
   toast(t(($) => $.toast.loadingProject))
 
-  const { bulkImport } = useDisplayEntityStore.getState()
-  const { setTargetGameVersion, setProjectName, setMainNBT } =
-    useProjectStore.getState()
-
   // load targetGameVersion
   const targetGameVersion =
     saveData.__version >= 3
       ? (saveData as DisplayEntitySaveData_Latest).targetGameVersion
       : LegacyHardcodedGameVersion
-  setTargetGameVersion(targetGameVersion)
 
   // load projectName
   const projectName =
     saveData.__version >= 4
       ? (saveData as DisplayEntitySaveData_Latest).projectName
       : ''
-  setProjectName(projectName)
 
   // load mainNBT
   const mainNBT =
     saveData.__version >= 7
       ? (saveData as DisplayEntitySaveData_Latest).mainNBT
       : ''
-  setMainNBT(mainNBT)
+  if (
+    !Number.isInteger(saveData.__version) ||
+    saveData.__version < 0 ||
+    saveData.__version > FILE_VERSION ||
+    typeof targetGameVersion !== 'string' ||
+    typeof projectName !== 'string' ||
+    typeof mainNBT !== 'string' ||
+    !Array.isArray(saveData.entities)
+  ) {
+    throw new Error('Invalid DEPL project data')
+  }
 
-  const entities = importDeplProjectFrom(saveData.entities)
-
-  // load entities
-  bulkImport(entities)
-  useHistoryStore.getState().clearHistory()
-
-  return true
+  return {
+    targetGameVersion,
+    projectName,
+    mainNBT,
+    entities: importDeplProjectFrom(saveData.entities),
+  }
 }
 
 export async function saveToFile() {
@@ -190,41 +201,31 @@ export async function createSaveData() {
 // ===============
 // BDEngine
 
-async function importFromBDE(file: Blob): Promise<boolean> {
+async function readBDEngineProject(file: Blob) {
   const saveData = await decodeBDEngineProjectData(file).catch((err) => {
     logger.error('Cannot open bdengine project:', err)
     return null
   })
-  if (saveData == null) return false
+  if (saveData == null) return null
 
   toast(t(($) => $.toast.importingBDEProject))
 
-  const { bulkImport, clearEntities } = useDisplayEntityStore.getState()
-  const { setTargetGameVersion, setProjectName, setMainNBT } =
-    useProjectStore.getState()
+  const root = saveData[0]
+  if (
+    typeof root?.name !== 'string' ||
+    !Array.isArray(root.children) ||
+    (root.mainNBT != null && typeof root.mainNBT !== 'string')
+  ) {
+    throw new Error('Invalid BDEngine project root')
+  }
 
-  // reset project and load data
-  clearEntities()
-  useEditorStore.getState().resetProject()
-
-  // load targetGameVersion
-  // BDEngine project does not have project version or target minecraft version
-  // Since BDEngine always targets latest minecraft version so we use that
-  setTargetGameVersion(LatestGameVersion)
-
-  // load projectName
-  setProjectName(saveData[0].name)
-
-  // load mainNBT
-  setMainNBT(saveData[0].mainNBT)
-
-  const entities = await importBDEngineProjectFrom(saveData)
-  await preloadResources([...entities.values()])
-
-  bulkImport(entities)
-  useHistoryStore.getState().clearHistory()
-
-  return true
+  return {
+    // BDEngine targets the latest Minecraft version and does not store it.
+    targetGameVersion: LatestGameVersion,
+    projectName: root.name,
+    mainNBT: root.mainNBT ?? '',
+    entities: await importBDEngineProjectFrom(saveData),
+  }
 }
 
 const BDEngineProjectVersion = 1
