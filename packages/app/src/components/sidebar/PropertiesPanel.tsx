@@ -21,6 +21,7 @@ import {
   setTDEntityProperties,
 } from '@/lib/entities'
 import { validateSNBT } from '@/lib/nbt'
+import AutosaveService from '@/lib/services/autosave.service'
 import { cn, isValidTextureUrl } from '@/lib/utils'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useDisplayEntityStore } from '@/stores/displayEntityStore'
@@ -542,6 +543,12 @@ const GroupProperties: FC = () => {
   )
 }
 
+// Track edits here because opening or recovering a project uses the same setters.
+function markProjectPropertiesEdited() {
+  useEditorStore.getState().setProjectDirty(true)
+  AutosaveService.instance.markOperationPerformed()
+}
+
 const ProjectProperties: FC = () => {
   const { t } = useTranslation()
 
@@ -588,7 +595,10 @@ const ProjectProperties: FC = () => {
           className="min-w-0 flex-1 shrink rounded-sm bg-neutral-800 py-1 pl-1 text-xs outline-hidden"
           value={projectName}
           onChange={(evt) => {
-            setProjectName(evt.target.value)
+            const name = evt.target.value
+            if (name === projectName) return
+            setProjectName(name)
+            markProjectPropertiesEdited()
           }}
         />
       </div>
@@ -667,7 +677,10 @@ const ProjectProperties: FC = () => {
           className="min-h-12 min-w-0 rounded-sm bg-neutral-800 p-1 text-xs outline-hidden"
           value={mainNBT}
           onChange={(evt) => {
-            setMainNBT(stripWhitespace(evt.target.value))
+            const nbt = stripWhitespace(evt.target.value)
+            if (nbt === mainNBT) return
+            setMainNBT(nbt)
+            markProjectPropertiesEdited()
           }}
         />
         {!mainNBTValid && (

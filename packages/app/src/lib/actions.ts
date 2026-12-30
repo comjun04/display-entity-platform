@@ -28,10 +28,13 @@ export function toggleGroup() {
 export async function clearProject() {
   const { entities, clearEntities } = useDisplayEntityStore.getState()
   const { undoStack, redoStack, clearHistory } = useHistoryStore.getState()
-  const { resetProject } = useEditorStore.getState()
+  const { projectDirty, resetProject } = useEditorStore.getState()
 
   const dirty =
-    entities.size > 0 || undoStack.length > 0 || redoStack.length > 0
+    projectDirty ||
+    entities.size > 0 ||
+    undoStack.length > 0 ||
+    redoStack.length > 0
   if (dirty) {
     const choice = await useDialogStore
       .getState()
