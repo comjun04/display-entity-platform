@@ -37,6 +37,11 @@ const cache = new TTLCache<string, BackendAPIV1GetPlayerSkinResponse>({
   checkAgeOnGet: true,
 })
 
+// Usernames are case-insensitive, and UUIDs can be supplied with hyphens.
+function skinCacheKey(usernameOrUuid: string) {
+  return usernameOrUuid.replaceAll('-', '').toLowerCase()
+}
+
 const app = new Hono()
 
 app.use(
@@ -91,8 +96,9 @@ app.get('/v1/skin/:usernameOrUuid', async (c) => {
   }
 
   // try to get from cache
-  if (cache.has(usernameOrUuid.replaceAll('-', ''))) {
-    return c.json(cache.get(usernameOrUuid)!)
+  const cachedSkin = cache.get(skinCacheKey(usernameOrUuid))
+  if (cachedSkin != null) {
+    return c.json(cachedSkin)
   }
 
   let uuid: string
@@ -131,8 +137,8 @@ app.get('/v1/skin/:usernameOrUuid', async (c) => {
     skinUrl: textureValue.textures.SKIN?.url ?? null,
   } satisfies BackendAPIV1GetPlayerSkinResponse
   // cache both username and uuid
-  cache.set(finalData.id, finalData)
-  cache.set(finalData.name, finalData)
+  cache.set(skinCacheKey(finalData.id), finalData)
+  cache.set(skinCacheKey(finalData.name), finalData)
 
   return c.json({
     id: skinQueryResult.id,
