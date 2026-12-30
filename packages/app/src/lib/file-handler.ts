@@ -331,11 +331,11 @@ async function decodeBDEngineProjectData(raw: Blob): Promise<BDEngineSaveData> {
     if (magic === 'PRJ1') {
       /*
        * PRJ1 container data structure
-       * - scene.json length (4 bytes uint8, little-endian)
-       * - scene.json content
+       * - 0x5: scene.json length (4 bytes uint32, little-endian)
+       * - 0x9: scene.json content
        */
 
-      const start = 0
+      const start = 9
       const end = start + dv.getUint32(5, true)
       if (end > unzippedRawByteArr.length) {
         throw new Error('Invalid PRJ1 JSON length')
