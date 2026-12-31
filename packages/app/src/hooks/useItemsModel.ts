@@ -1,14 +1,21 @@
 import type { ModelDisplayPositionKey } from '@depl/shared'
 import { satisfies as semverSatisfies } from 'compare-versions'
 import { useEffect, useState } from 'react'
+import type { Matrix4 } from 'three'
 
 import { getLogger } from '@/lib/logger'
 import { fetchItemsModelJson } from '@/lib/resources/items-model'
+import { readItemsModelTransformation } from '@/lib/resources/items-model-transformation'
 import { stripMinecraftPrefix } from '@/lib/utils'
 import { useProjectStore } from '@/stores/projectStore'
 import type { ItemsModel } from '@/types/items-model'
 
 const logger = getLogger('useItemsModel()')
+
+type ResolvedItemModel = {
+  resourceLocation: string
+  transformation?: Matrix4
+}
 
 export const useItemsModel = (
   itemType: string,
@@ -17,7 +24,7 @@ export const useItemsModel = (
   },
 ) => {
   const [itemsModelData, setItemsModelData] = useState<{
-    models: string[]
+    models: ResolvedItemModel[]
   }>()
 
   const targetGameVersion = useProjectStore((state) => state.targetGameVersion)
@@ -26,7 +33,7 @@ export const useItemsModel = (
   useEffect(() => {
     if (!shouldUseItemsModel) {
       setItemsModelData({
-        models: [`item/${itemType}`],
+        models: [{ resourceLocation: `item/${itemType}` }],
       })
       return
     }
@@ -34,13 +41,36 @@ export const useItemsModel = (
     fetchItemsModelJson(itemType)
       .then(({ model }) => {
         // TODO: check items model data with current item
-        const f: (model: ItemsModel) => string[] | null = (model) => {
+        const f = (
+          model: ItemsModel,
+          parentTransformation?: Matrix4,
+        ): ResolvedItemModel[] | null => {
+          let transformation = parentTransformation
+          if (model.type === 'minecraft:empty') return []
+          if (
+            model.type !== 'minecraft:bundle/selected_item' &&
+            model.transformation != null
+          ) {
+            const local = readItemsModelTransformation(model.transformation)
+            // Each child gets its own composition without changing sibling paths.
+            transformation =
+              parentTransformation?.clone().multiply(local) ?? local
+          }
+          const resolve = (resourceLocation: string): ResolvedItemModel[] => [
+            {
+              resourceLocation: stripMinecraftPrefix(resourceLocation),
+              transformation,
+            },
+          ]
+
           switch (model.type) {
             case 'minecraft:model':
-              return [model.model]
+              return resolve(model.model)
 
             case 'minecraft:composite':
-              return model.models.flatMap((m) => f(m)).filter((m) => m != null)
+              return model.models
+                .flatMap((m) => f(m, transformation))
+                .filter((m) => m != null)
 
             case 'minecraft:condition': {
               let condition: boolean
@@ -55,7 +85,10 @@ export const useItemsModel = (
                   condition = false
               }
 
-              return f(condition ? model.on_true : model.on_false)
+              return f(
+                condition ? model.on_true : model.on_false,
+                transformation,
+              )
             }
 
             case 'minecraft:select': {
@@ -112,7 +145,7 @@ export const useItemsModel = (
                 foundCase != null ? foundCase.model : model.fallback
               if (selectedModel == null) return null
 
-              return f(selectedModel)
+              return f(selectedModel, transformation)
             }
 
             case 'minecraft:range_dispatch': {
@@ -148,7 +181,7 @@ export const useItemsModel = (
                 foundEntry != null ? foundEntry.model : model.fallback
               if (selectedModel == null) return null
 
-              return f(selectedModel)
+              return f(selectedModel, transformation)
             }
 
             case 'minecraft:special': {
@@ -157,17 +190,17 @@ export const useItemsModel = (
                   // TODO: handle `attachment` field
 
                   const color = model.model.color
-                  return [`minecraft:item/${color}_banner`]
+                  return resolve(`minecraft:item/${color}_banner`)
                 }
 
                 // removed in minecraft 26.2+
                 // this is only used in minecraft 26.1
                 case 'minecraft:bed': {
-                  return [model.base]
+                  return resolve(model.base)
                 }
 
                 case 'minecraft:conduit': {
-                  return ['minecraft:item/conduit']
+                  return resolve('minecraft:item/conduit')
                 }
 
                 case 'minecraft:copper_golem_statue': {
@@ -202,7 +235,7 @@ export const useItemsModel = (
 
                   const text =
                     copperGolemType.length > 0 ? copperGolemType + '_' : ''
-                  return [`minecraft:item/${text}copper_golem_statue`]
+                  return resolve(`minecraft:item/${text}copper_golem_statue`)
                 }
 
                 case 'minecraft:head': {
@@ -212,11 +245,15 @@ export const useItemsModel = (
                       ? 'skull'
                       : 'head'
                   const modelResourceLocation = `minecraft:item/${model.model.kind}_${itemSuffix}`
-                  return [modelResourceLocation]
+                  return resolve(modelResourceLocation)
+                }
+
+                case 'minecraft:player_head': {
+                  return resolve('minecraft:item/player_head')
                 }
 
                 case 'minecraft:trident': {
-                  return [model.base]
+                  return resolve(model.base)
                 }
 
                 default:
@@ -233,13 +270,9 @@ export const useItemsModel = (
           }
         }
 
-        const modelResourceLocations = f(model)
-        if (modelResourceLocations != null) {
-          setItemsModelData({
-            models: modelResourceLocations.map((str) =>
-              stripMinecraftPrefix(str),
-            ),
-          })
+        const models = f(model)
+        if (models != null) {
+          setItemsModelData({ models })
         }
       })
       .catch(logger.error)

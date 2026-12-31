@@ -30,6 +30,7 @@ import type {
 
 type ModelNewProps = {
   initialResourceLocation: string
+  modelTransformation?: Matrix4
   entityKind: 'block' | 'item'
   displayType?: ModelDisplayPositionKey
   xRotation?: number
@@ -56,6 +57,7 @@ const logger = getLogger('Model')
 
 const Model: FC<ModelNewProps> = ({
   initialResourceLocation,
+  modelTransformation,
   entityKind,
   displayType,
   xRotation = 0,
@@ -277,6 +279,10 @@ const Model: FC<ModelNewProps> = ({
           displayScale,
         ),
       )
+    if (modelTransformation != null) {
+      loadedMesh.matrix.multiply(modelTransformation)
+    }
+    loadedMesh.matrix
       .premultiply(makeItemDisplayRotation(entityKind, targetGameVersion))
       .premultiply(ReverseHalfBlockTranslatedMatrix)
       .premultiply(
@@ -308,6 +314,7 @@ const Model: FC<ModelNewProps> = ({
     meshLoaded,
     modelDataTemp,
     displayType,
+    modelTransformation,
     xRotation,
     yRotation,
     entityKind,

@@ -323,6 +323,11 @@ export class InstancedMeshManager {
                 _displayScale,
               ),
             )
+          // Minecraft appends the selected path's local transform to the display pose.
+          if (instance.modelTransformation != null) {
+            tempRotatedMatrix4.multiply(instance.modelTransformation)
+          }
+          tempRotatedMatrix4
             .premultiply(batch.itemDisplayRotation)
             .premultiply(ReverseHalfBlockTranslatedMatrix)
             .premultiply(
@@ -391,6 +396,7 @@ export class InstancedMeshManager {
   setDisplay(
     modelId: string,
     displayType: ModelDisplayPositionKey | undefined,
+    modelTransformation: Matrix4 | undefined,
   ) {
     const batchId = this.modelToBatch.get(modelId)
     if (batchId == null) return
@@ -401,6 +407,7 @@ export class InstancedMeshManager {
     if (instance == null) return
 
     instance.display = displayType
+    instance.modelTransformation = modelTransformation
 
     this.markEntityDirty(instance.entityId)
   }
@@ -426,6 +433,7 @@ export type InstancedMeshBatchData = {
       entityKind: 'block' | 'item'
       rotation: [number, number]
       display?: ModelDisplayPositionKey
+      modelTransformation?: Matrix4
     }
   > // model id -> instance data
 } & (

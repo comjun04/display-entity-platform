@@ -66,11 +66,6 @@ const ItemDisplay: FC<ItemDisplayProps> = ({
 
   const boundingBoxTargetRef = useRef<Group>(null)
 
-  // InstancedMeshManager does not support player head textures yet
-  // so use the legacy non-instanced model instead
-  // TODO: support player_head custom textures in InstancedMeshManager and remove this mess
-  const useInstancing = thisEntityPlayerHeadProperties == null
-
   const playerHeadData = useMemo(
     () =>
       thisEntityPlayerHeadProperties?.texture != null
@@ -90,15 +85,16 @@ const ItemDisplay: FC<ItemDisplayProps> = ({
   const itemsModelData = useItemsModel(type, {
     display: thisEntityDisplay ?? null,
   })
-  const modelList = useMemo(
-    () =>
-      itemsModelData != null
-        ? itemsModelData.models.map((resourceLocation) => ({
-            resourceLocation,
-          }))
-        : [],
-    [itemsModelData],
-  )
+  const modelList = itemsModelData?.models ?? []
+  // InstancedMeshManager does not support player head textures yet
+  // so use the legacy non-instanced model instead
+  // TODO: support player_head custom textures in InstancedMeshManager and remove this mess
+  // Three.js also requires a regular mesh for transforms that reverse winding.
+  const useInstancing =
+    thisEntityPlayerHeadProperties == null &&
+    modelList.every(
+      ({ transformation }) => (transformation?.determinant() ?? 1) >= 0,
+    )
 
   return (
     <zeroScaledGroup
@@ -127,29 +123,32 @@ const ItemDisplay: FC<ItemDisplayProps> = ({
         ref={boundingBoxTargetRef}
         matrixAutoUpdate={false}
       >
-        {useInstancing ? (
-          modelList.map(({ resourceLocation }, idx) => {
-            const modelId = `${id}|${resourceLocation}|${idx}`
+        {useInstancing
+          ? modelList.map(({ resourceLocation, transformation }, idx) => {
+              const modelId = `${id}|${resourceLocation}|${idx}`
 
-            return (
-              <MemoizedInstancedModel
-                key={idx}
-                entityId={id}
+              return (
+                <MemoizedInstancedModel
+                  key={idx}
+                  entityId={id}
+                  entityKind="item"
+                  resourceLocation={resourceLocation}
+                  modelTransformation={transformation}
+                  modelId={modelId}
+                  displayType={thisEntityDisplay ?? undefined}
+                />
+              )
+            })
+          : modelList.map(({ resourceLocation, transformation }, idx) => (
+              <MemoizedModel
+                key={`${resourceLocation}|${idx}`}
+                initialResourceLocation={resourceLocation}
+                modelTransformation={transformation}
                 entityKind="item"
-                resourceLocation={resourceLocation}
-                modelId={modelId}
                 displayType={thisEntityDisplay ?? undefined}
+                playerHeadData={playerHeadData}
               />
-            )
-          })
-        ) : (
-          <MemoizedModel
-            initialResourceLocation={`item/${type}`}
-            entityKind="item"
-            displayType={thisEntityDisplay ?? undefined}
-            playerHeadData={playerHeadData}
-          />
-        )}
+            ))}
       </group>
 
       {thisEntityPlayerHeadProperties != null && (

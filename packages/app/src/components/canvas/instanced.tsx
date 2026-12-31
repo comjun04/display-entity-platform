@@ -14,6 +14,7 @@ interface InstacedModelProps {
   entityKind: 'block' | 'item'
   modelId: string
   resourceLocation: string
+  modelTransformation?: Matrix4
   displayType?: ModelDisplayPositionKey
   xRotation?: number
   yRotation?: number
@@ -23,6 +24,7 @@ export const InstancedModel: FC<InstacedModelProps> = ({
   entityKind,
   modelId,
   resourceLocation,
+  modelTransformation,
   displayType,
   xRotation = 0,
   yRotation = 0,
@@ -98,8 +100,12 @@ export const InstancedModel: FC<InstacedModelProps> = ({
   useEffect(() => {
     if (allocatedBatchKeyRef.current == null) return
 
-    InstancedMeshManager.instance.setDisplay(modelId, displayType)
-  }, [modelId, displayType])
+    InstancedMeshManager.instance.setDisplay(
+      modelId,
+      displayType,
+      modelTransformation,
+    )
+  }, [modelId, displayType, modelTransformation, batchStatus])
 
   useFrame(() => {
     // if batch is not ready, retry on next frame

@@ -16,8 +16,21 @@ export type ItemsModel = (
   | ItemsModelBundleStackedItem
   | ItemsModelSpecial
 ) & {
-  transformation: unknown
+  transformation?: ItemsModelTransformation
 }
+
+type ItemModelRotation =
+  | [number, number, number, number]
+  | { axis: Number3Tuple; angle: number }
+
+export type ItemsModelTransformation =
+  | number[]
+  | {
+      translation?: Number3Tuple
+      left_rotation?: ItemModelRotation
+      scale?: Number3Tuple
+      right_rotation?: ItemModelRotation
+    }
 
 export interface ItemsModelPlain {
   type: 'minecraft:model'

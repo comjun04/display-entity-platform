@@ -101,6 +101,7 @@ interface BoundingBoxForInstancedProps {
   entityKind: 'block' | 'item'
   modelList: {
     resourceLocation: string
+    transformation?: Matrix4
     xRotation?: number
     yRotation?: number
   }[]
@@ -184,6 +185,10 @@ export const BoundingBoxForInstanced: FC<BoundingBoxForInstancedProps> = ({
             _displayScale,
           ),
         )
+      if (modelData.transformation != null) {
+        _matrix.multiply(modelData.transformation)
+      }
+      _matrix
         .premultiply(itemDisplayRotation)
         .premultiply(ReverseHalfBlockTranslatedMatrix)
         .premultiply(
