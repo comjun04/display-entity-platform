@@ -15,7 +15,10 @@ import {
 import useModelData from '@/hooks/useModelData'
 import { getLogger } from '@/lib/logger'
 import { makeMaterial } from '@/lib/resources/material'
-import { generateModelMeshIngredients } from '@/lib/resources/modelMesh'
+import {
+  generateModelMeshIngredients,
+  makeItemDisplayRotation,
+} from '@/lib/resources/modelMesh'
 import { stripSecondHeadLayer } from '@/lib/resources/player-head'
 import { stripMinecraftPrefix } from '@/lib/utils'
 import { useProjectStore } from '@/stores/projectStore'
@@ -201,7 +204,6 @@ const Model: FC<ModelNewProps> = ({
         isItemModel,
         isBlockShapedItemModel: modelDataTemp.isBlockShapedItemModel,
         playerHeadData,
-        gameVersion: targetGameVersion,
       }).catch((err) => {
         logger.error(`Failed to load model mesh for ${initialResourceLocation}`)
         logger.error(err)
@@ -275,6 +277,7 @@ const Model: FC<ModelNewProps> = ({
           displayScale,
         ),
       )
+      .premultiply(makeItemDisplayRotation(entityKind, targetGameVersion))
       .premultiply(ReverseHalfBlockTranslatedMatrix)
       .premultiply(
         // set x rotation
@@ -301,7 +304,15 @@ const Model: FC<ModelNewProps> = ({
 
     loadedMesh.matrixWorldNeedsUpdate = true
     invalidate()
-  }, [meshLoaded, modelDataTemp, displayType, xRotation, yRotation])
+  }, [
+    meshLoaded,
+    modelDataTemp,
+    displayType,
+    xRotation,
+    yRotation,
+    entityKind,
+    targetGameVersion,
+  ])
 
   useEffect(() => {
     if (meshLoaded) {

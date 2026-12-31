@@ -120,26 +120,7 @@ export const BoundingBoxForInstanced: FC<BoundingBoxForInstancedProps> = ({
 
   const box = useMemo(() => new Box3(), [])
 
-  const batchGeometries = useInstancedMeshStore(
-    useShallow((state) =>
-      modelList.map((modelData) => {
-        const batchKey = makeBatchKey(modelData.resourceLocation, entityKind)
-        const minimalBatchInfo = state.batches.get(batchKey)
-        if (minimalBatchInfo?.status !== 'ready') {
-          return
-        }
-
-        const batches = InstancedMeshManager.instance.getBatch(batchKey)
-        if (batches?.status !== 'ready') {
-          // this should not happen
-          return
-        }
-
-        return batches.geometry
-      }),
-    ),
-  )
-  const batchDisplayInfos = useInstancedMeshStore(
+  const batches = useInstancedMeshStore(
     useShallow((state) =>
       modelList.map((modelData) => {
         const batchKey = makeBatchKey(modelData.resourceLocation, entityKind)
@@ -154,7 +135,7 @@ export const BoundingBoxForInstanced: FC<BoundingBoxForInstancedProps> = ({
           return
         }
 
-        return batch.display
+        return batch
       }),
     ),
   )
@@ -170,9 +151,9 @@ export const BoundingBoxForInstanced: FC<BoundingBoxForInstancedProps> = ({
 
     for (let i = 0; i < modelList.length; i++) {
       const modelData = modelList[i]
-      const geometry = batchGeometries[i]
-      const displayInfos = batchDisplayInfos[i]
-      if (geometry == null || displayInfos == null) continue
+      const batch = batches[i]
+      if (batch == null) continue
+      const { geometry, display: displayInfos, itemDisplayRotation } = batch
 
       if (geometry.boundingBox == null) {
         geometry.computeBoundingBox()
@@ -203,6 +184,7 @@ export const BoundingBoxForInstanced: FC<BoundingBoxForInstancedProps> = ({
             _displayScale,
           ),
         )
+        .premultiply(itemDisplayRotation)
         .premultiply(ReverseHalfBlockTranslatedMatrix)
         .premultiply(
           _matrix2.makeRotationFromEuler(
@@ -219,14 +201,7 @@ export const BoundingBoxForInstanced: FC<BoundingBoxForInstancedProps> = ({
 
       box.union(boundingBox)
     }
-  }, [
-    box,
-    entityKind,
-    modelList,
-    batchGeometries,
-    batchDisplayInfos,
-    displayType,
-  ])
+  }, [box, modelList, batches, displayType])
 
   return (
     <box3Helper args={[box, color]} visible={visible} raycast={() => null} />

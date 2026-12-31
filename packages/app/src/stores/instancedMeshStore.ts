@@ -14,7 +14,10 @@ import { create } from 'zustand'
 
 import { getLogger } from '@/lib/logger'
 import { loadModel } from '@/lib/resources/model'
-import { generateModelMeshIngredients } from '@/lib/resources/modelMesh'
+import {
+  generateModelMeshIngredients,
+  makeItemDisplayRotation,
+} from '@/lib/resources/modelMesh'
 import { stripMinecraftPrefix } from '@/lib/utils'
 import type {
   ModelData,
@@ -111,6 +114,10 @@ export class InstancedMeshManager {
         geometry: undefined,
         materials: undefined,
         display: undefined,
+        itemDisplayRotation: makeItemDisplayRotation(
+          data.entityKind,
+          useProjectStore.getState().targetGameVersion,
+        ),
 
         capacity: DEFAULT_CAPACITY,
         usedCount: 0,
@@ -316,6 +323,7 @@ export class InstancedMeshManager {
                 _displayScale,
               ),
             )
+            .premultiply(batch.itemDisplayRotation)
             .premultiply(ReverseHalfBlockTranslatedMatrix)
             .premultiply(
               // set x rotation
@@ -401,6 +409,7 @@ export class InstancedMeshManager {
 export type InstancedMeshBatchData = {
   status: 'loading' | 'ready'
   key: string
+  itemDisplayRotation: Matrix4
 
   capacity: number
   usedCount: number
@@ -494,8 +503,6 @@ async function prepareMeshIngredients(
     await loadModel(resourceLocation)
   const isItemModel = stripMinecraftPrefix(resourceLocation).startsWith('item/')
 
-  const { targetGameVersion } = useProjectStore.getState()
-
   const meshIngredients = await generateModelMeshIngredients({
     modelResourceLocation: resourceLocation,
     elements: modelData.elements,
@@ -505,7 +512,6 @@ async function prepareMeshIngredients(
     isItemModel,
     isBlockShapedItemModel,
     playerHeadData: undefined,
-    gameVersion: targetGameVersion,
   })
   if (meshIngredients == null) {
     throw new Error(`Failed to load model mesh data for ${resourceLocation}`)

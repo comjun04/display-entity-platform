@@ -5,6 +5,7 @@ import {
   type GeometryGroup,
   Material,
   MathUtils,
+  Matrix4,
   PlaneGeometry,
   Vector3,
 } from 'three'
@@ -23,6 +24,16 @@ import { getLogger } from '../logger'
 import { loadMaterial } from './material'
 
 const logger = getLogger('ResourceLoader/modelMesh')
+
+export function makeItemDisplayRotation(
+  entityKind: 'block' | 'item',
+  gameVersion: string,
+) {
+  // Minecraft 1.20+ applies this rotation after the model's display transform.
+  return entityKind === 'item' && satisfies(gameVersion, '>=1.20')
+    ? new Matrix4().makeRotationY(Math.PI)
+    : new Matrix4()
+}
 
 const getTextureResourceLocation = (
   textureResourceLocationMap: Record<string, string>,
@@ -155,7 +166,6 @@ export type LoadModelMeshArgs = {
     textureData: NonNullable<PlayerHeadProperties['texture']>
     showSecondLayer: boolean
   }
-  gameVersion: string
 }
 export async function generateModelMeshIngredients({
   modelResourceLocation,
@@ -166,7 +176,6 @@ export async function generateModelMeshIngredients({
   isItemModel,
   isBlockShapedItemModel,
   playerHeadData,
-  gameVersion,
 }: LoadModelMeshArgs) {
   const mergedGeometries: BufferGeometry[] = []
   const fullGeometryGroups: GeometryGroup[] = []
@@ -174,10 +183,6 @@ export async function generateModelMeshIngredients({
     material: Material
     materialKey: string
   }[] = []
-  // minecraft 1.20+ rotates item display model 180 degrees for y axis
-  // based on original model
-  const shouldRotateItemDisplayYAxis =
-    entityKind === 'item' && satisfies(gameVersion, '>=1.20')
 
   // player_head check
   const isPlayerHead = modelResourceLocation === 'item/player_head'
@@ -473,10 +478,6 @@ export async function generateModelMeshIngredients({
       .rotateY(rotation[1])
       .rotateZ(rotation[2])
       .translate(...vec2.toArray())
-
-    if (shouldRotateItemDisplayYAxis) {
-      mergedGeometry.rotateY(MathUtils.degToRad(180))
-    }
 
     mergedGeometries.push(mergeVertices(mergedGeometry))
     fullGeometryGroups.push(...geometryGroups)
