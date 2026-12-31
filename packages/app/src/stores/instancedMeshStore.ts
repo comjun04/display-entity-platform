@@ -15,6 +15,7 @@ import { create } from 'zustand'
 import { getLogger } from '@/lib/logger'
 import { loadModel } from '@/lib/resources/model'
 import {
+  appendItemModelTransform,
   generateModelMeshIngredients,
   makeItemDisplayRotation,
 } from '@/lib/resources/modelMesh'
@@ -29,7 +30,6 @@ import { useEntityRefStore } from './entityRefStore'
 import { useProjectStore } from './projectStore'
 
 const DEFAULT_CAPACITY = 16
-const OriginVec = new Vector3()
 const DisplayTranslationMinVec = new Vector3(-80, -80, -80)
 const DisplayTranslationMaxVec = new Vector3(80, 80, 80)
 const ZeroScaleMatrix4 = new Matrix4().makeScale(0, 0, 0)
@@ -138,7 +138,7 @@ export class InstancedMeshManager {
 
       // then start loading mesh ingredients
       // and replace dummy mesh with new one when ready
-      prepareMeshIngredients(resourceLocation, data.entityKind)
+      prepareMeshIngredients(resourceLocation)
         .then((meshIngredients) => {
           const batch = this.batches.get(batchKey)!
 
@@ -312,21 +312,17 @@ export class InstancedMeshManager {
             MathUtils.degToRad(d),
           ) as Number3Tuple
 
-          // apply rotations
-          tempRotatedMatrix4
-            .makeTranslation(_displayTranslation) // set display translation first
-            .premultiply(
-              // set display rotation and scale
-              new Matrix4().compose(
-                OriginVec,
-                new Quaternion().setFromEuler(new Euler(...displayRotation)),
-                _displayScale,
-              ),
-            )
-          // Minecraft appends the selected path's local transform to the display pose.
-          if (instance.modelTransformation != null) {
-            tempRotatedMatrix4.multiply(instance.modelTransformation)
-          }
+          // Compose the display translation, rotation and scale before the local item transforms.
+          tempRotatedMatrix4.compose(
+            _displayTranslation,
+            new Quaternion().setFromEuler(new Euler(...displayRotation)),
+            _displayScale,
+          )
+          appendItemModelTransform(
+            tempRotatedMatrix4,
+            instance.entityKind,
+            instance.modelTransformation,
+          )
           tempRotatedMatrix4
             .premultiply(batch.itemDisplayRotation)
             .premultiply(ReverseHalfBlockTranslatedMatrix)
@@ -503,12 +499,8 @@ function getFlattenedZeroScaleMatrixElements(matrixCount: number) {
     .flat()
 }
 
-async function prepareMeshIngredients(
-  resourceLocation: string,
-  entityKind: 'block' | 'item',
-) {
-  const { data: modelData, isBlockShapedItemModel } =
-    await loadModel(resourceLocation)
+async function prepareMeshIngredients(resourceLocation: string) {
+  const { data: modelData } = await loadModel(resourceLocation)
   const isItemModel = stripMinecraftPrefix(resourceLocation).startsWith('item/')
 
   const meshIngredients = await generateModelMeshIngredients({
@@ -516,9 +508,7 @@ async function prepareMeshIngredients(
     elements: modelData.elements,
     textures: modelData.textures,
     textureSize: modelData.textureSize,
-    entityKind,
     isItemModel,
-    isBlockShapedItemModel,
     playerHeadData: undefined,
   })
   if (meshIngredients == null) {

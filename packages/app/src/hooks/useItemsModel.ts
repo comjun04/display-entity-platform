@@ -1,7 +1,7 @@
 import type { ModelDisplayPositionKey } from '@depl/shared'
 import { satisfies as semverSatisfies } from 'compare-versions'
 import { useEffect, useState } from 'react'
-import type { Matrix4 } from 'three'
+import { Matrix4 } from 'three'
 
 import { getLogger } from '@/lib/logger'
 import { fetchItemsModelJson } from '@/lib/resources/items-model'
@@ -11,6 +11,13 @@ import { useProjectStore } from '@/stores/projectStore'
 import type { ItemsModel } from '@/types/items-model'
 
 const logger = getLogger('useItemsModel()')
+
+// The legacy baked head already uses the editor's upright, centered basis.
+// Convert it back to the input basis expected by the vanilla item pose.
+const LegacyPlayerHeadBasis = new Matrix4().makeTranslation(0.5, 0.5, 0.5)
+const NativePlayerHeadBasis = new Matrix4()
+  .makeScale(1, -1, -1)
+  .setPosition(0, -0.5, 0)
 
 type ResolvedItemModel = {
   resourceLocation: string
@@ -33,7 +40,13 @@ export const useItemsModel = (
   useEffect(() => {
     if (!shouldUseItemsModel) {
       setItemsModelData({
-        models: [{ resourceLocation: `item/${itemType}` }],
+        models: [
+          {
+            resourceLocation: `item/${itemType}`,
+            transformation:
+              itemType === 'player_head' ? LegacyPlayerHeadBasis : undefined,
+          },
+        ],
       })
       return
     }
@@ -56,12 +69,25 @@ export const useItemsModel = (
             transformation =
               parentTransformation?.clone().multiply(local) ?? local
           }
-          const resolve = (resourceLocation: string): ResolvedItemModel[] => [
-            {
-              resourceLocation: stripMinecraftPrefix(resourceLocation),
-              transformation,
-            },
-          ]
+          const resolve = (resourceLocation: string): ResolvedItemModel[] => {
+            resourceLocation = stripMinecraftPrefix(resourceLocation)
+            if (resourceLocation === 'item/player_head') {
+              const basis =
+                model.type === 'minecraft:special' &&
+                model.transformation != null &&
+                semverSatisfies(targetGameVersion, '>=26.1')
+                  ? NativePlayerHeadBasis
+                  : LegacyPlayerHeadBasis
+              return [
+                {
+                  resourceLocation,
+                  transformation:
+                    transformation?.clone().multiply(basis) ?? basis,
+                },
+              ]
+            }
+            return [{ resourceLocation, transformation }]
+          }
 
           switch (model.type) {
             case 'minecraft:model':

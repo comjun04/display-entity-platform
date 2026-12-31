@@ -35,6 +35,22 @@ export function makeItemDisplayRotation(
     : new Matrix4()
 }
 
+const ItemCenteringMatrix = new Matrix4().makeTranslation(-0.5, -0.5, -0.5)
+
+export function appendItemModelTransform(
+  displayMatrix: Matrix4,
+  entityKind: 'block' | 'item',
+  modelTransformation?: Matrix4,
+) {
+  if (entityKind === 'item') {
+    // Vanilla's pose is display × centering × local model transform.
+    displayMatrix.multiply(ItemCenteringMatrix)
+  }
+  if (modelTransformation != null) {
+    displayMatrix.multiply(modelTransformation)
+  }
+}
+
 const getTextureResourceLocation = (
   textureResourceLocationMap: Record<string, string>,
   key: string,
@@ -159,9 +175,7 @@ export type LoadModelMeshArgs = {
   elements: ModelElement[]
   textures: ModelData['textures']
   textureSize?: [number, number]
-  entityKind: 'block' | 'item'
   isItemModel: boolean
-  isBlockShapedItemModel: boolean
   playerHeadData?: {
     textureData: NonNullable<PlayerHeadProperties['texture']>
     showSecondLayer: boolean
@@ -172,9 +186,7 @@ export async function generateModelMeshIngredients({
   elements,
   textures,
   textureSize,
-  entityKind,
   isItemModel,
-  isBlockShapedItemModel,
   playerHeadData,
 }: LoadModelMeshArgs) {
   const mergedGeometries: BufferGeometry[] = []
@@ -459,14 +471,6 @@ export async function generateModelMeshIngredients({
     ).divideScalar(16)
 
     const vec1 = centerVec.clone().sub(rotationOriginVec)
-    const vec2 = rotationOriginVec
-      .clone()
-      .subScalar(
-        entityKind === 'item' &&
-          (isBlockShapedItemModel || modelResourceLocation.startsWith('block/'))
-          ? 0.5
-          : 0,
-      )
 
     // rotation origin 적용할 때
     // 1. centerVec - rotationOriginVec 위치로 이동 => 회전 중심위치가 (0,0,0)에 위치하도록 함
@@ -477,7 +481,7 @@ export async function generateModelMeshIngredients({
       .rotateX(rotation[0])
       .rotateY(rotation[1])
       .rotateZ(rotation[2])
-      .translate(...vec2.toArray())
+      .translate(...rotationOriginVec.toArray())
 
     mergedGeometries.push(mergeVertices(mergedGeometry))
     fullGeometryGroups.push(...geometryGroups)

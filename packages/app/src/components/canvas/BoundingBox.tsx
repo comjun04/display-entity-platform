@@ -14,6 +14,7 @@ import {
 } from 'three'
 import { useShallow } from 'zustand/shallow'
 
+import { appendItemModelTransform } from '@/lib/resources/modelMesh'
 import {
   InstancedMeshManager,
   makeBatchKey,
@@ -24,7 +25,6 @@ const dummyObject = new Object3D()
 const infinityVector = new Vector3(Infinity, Infinity, Infinity)
 const negativeInfinityVector = new Vector3(-Infinity, -Infinity, -Infinity)
 
-const OriginVec = new Vector3()
 const DisplayTranslationMinVec = new Vector3(-80, -80, -80)
 const DisplayTranslationMaxVec = new Vector3(80, 80, 80)
 
@@ -175,19 +175,13 @@ export const BoundingBoxForInstanced: FC<BoundingBoxForInstancedProps> = ({
       // grab geometry bounding box connected to batch, and use that to calculate entity's bounding box
       const boundingBox = geometry.boundingBox!.clone()
 
-      _matrix
-        .makeTranslation(_displayTranslation) // set display translation first
-        .premultiply(
-          // set display rotation and scale
-          _matrix2.compose(
-            OriginVec,
-            new Quaternion().setFromEuler(new Euler(...displayRotation)),
-            _displayScale,
-          ),
-        )
-      if (modelData.transformation != null) {
-        _matrix.multiply(modelData.transformation)
-      }
+      // Match the display pose used to render the instance.
+      _matrix.compose(
+        _displayTranslation,
+        new Quaternion().setFromEuler(new Euler(...displayRotation)),
+        _displayScale,
+      )
+      appendItemModelTransform(_matrix, entityKind, modelData.transformation)
       _matrix
         .premultiply(itemDisplayRotation)
         .premultiply(ReverseHalfBlockTranslatedMatrix)
@@ -206,7 +200,7 @@ export const BoundingBoxForInstanced: FC<BoundingBoxForInstancedProps> = ({
 
       box.union(boundingBox)
     }
-  }, [box, modelList, batches, displayType])
+  }, [box, entityKind, modelList, batches, displayType])
 
   return (
     <box3Helper args={[box, color]} visible={visible} raycast={() => null} />

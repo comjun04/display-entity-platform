@@ -16,6 +16,7 @@ import useModelData from '@/hooks/useModelData'
 import { getLogger } from '@/lib/logger'
 import { makeMaterial } from '@/lib/resources/material'
 import {
+  appendItemModelTransform,
   generateModelMeshIngredients,
   makeItemDisplayRotation,
 } from '@/lib/resources/modelMesh'
@@ -41,7 +42,6 @@ type ModelNewProps = {
   }
 }
 
-const OriginVec = new Vector3()
 const DisplayTranslationMinVec = new Vector3(-80, -80, -80)
 const DisplayTranslationMaxVec = new Vector3(80, 80, 80)
 const DisplayScaleMaxVec = new Vector3(4, 4, 4)
@@ -202,9 +202,7 @@ const Model: FC<ModelNewProps> = ({
         elements: modelData.elements,
         textures: modelData.textures,
         textureSize: modelData.textureSize,
-        entityKind,
         isItemModel,
-        isBlockShapedItemModel: modelDataTemp.isBlockShapedItemModel,
         playerHeadData,
       }).catch((err) => {
         logger.error(`Failed to load model mesh for ${initialResourceLocation}`)
@@ -237,7 +235,6 @@ const Model: FC<ModelNewProps> = ({
     }
   }, [
     initialResourceLocation,
-    entityKind,
     modelDataTemp,
     modelDataLoading,
     meshLoaded,
@@ -269,19 +266,13 @@ const Model: FC<ModelNewProps> = ({
     )
 
     loadedMesh.matrixAutoUpdate = false
-    loadedMesh.matrix
-      .makeTranslation(displayTranslation) // set display translation first
-      .premultiply(
-        // set display rotation and scale
-        new Matrix4().compose(
-          OriginVec,
-          new Quaternion().setFromEuler(new Euler(...displayRotation)),
-          displayScale,
-        ),
-      )
-    if (modelTransformation != null) {
-      loadedMesh.matrix.multiply(modelTransformation)
-    }
+    // Compose the display translation, rotation and scale before the local item transforms.
+    loadedMesh.matrix.compose(
+      displayTranslation,
+      new Quaternion().setFromEuler(new Euler(...displayRotation)),
+      displayScale,
+    )
+    appendItemModelTransform(loadedMesh.matrix, entityKind, modelTransformation)
     loadedMesh.matrix
       .premultiply(makeItemDisplayRotation(entityKind, targetGameVersion))
       .premultiply(ReverseHalfBlockTranslatedMatrix)

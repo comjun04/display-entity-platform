@@ -16,7 +16,6 @@ const modelDataCache = new Map<
   string,
   {
     data: ModelData
-    isBlockShapedItemModel: boolean
   }
 >()
 const modelDataLoadMutexMap = new Map<string, Mutex>()
@@ -80,11 +79,6 @@ export async function loadModel(resourceLocation: string) {
 
     logger.log(`Loading model for ${resourceLocation}`)
 
-    const isItemModel =
-      stripMinecraftPrefix(resourceLocation).startsWith('item/')
-
-    let isBlockShapedItemModel = false
-
     let textures: Record<string, string> = {}
 
     let display = {} as ModelData['display']
@@ -116,7 +110,8 @@ export async function loadModel(resourceLocation: string) {
         return
       }
 
-      if (resourceLocationData.parent === 'builtin/generated') {
+      const parent = stripMinecraftPrefix(resourceLocationData.parent)
+      if (parent === 'builtin/generated') {
         // elements가 따로 정의되어 있지 않다면 아이템 모델 generate 수행
         if (
           elements.length < 1 &&
@@ -139,6 +134,7 @@ export async function loadModel(resourceLocation: string) {
             elements = elements.concat(
               ...generatedItemModels.map((d) => d.elements),
             )
+            // Generated sprites keep their model-space coordinates for the display transform.
 
             // parent가 builtin/generated이면 최상위 모델 파일과 다름없으므로 로딩 끝내기
             return
@@ -147,12 +143,8 @@ export async function loadModel(resourceLocation: string) {
           }
         }
       } else {
-        if (isItemModel && resourceLocationData.parent?.startsWith('block/')) {
-          isBlockShapedItemModel = true
-        }
-
         // parent 값이 있다면 재귀호출로 parent의 model 데이터를 불러오도록 처리
-        await f(stripMinecraftPrefix(resourceLocationData.parent))
+        await f(parent)
       }
     }
 
@@ -167,11 +159,10 @@ export async function loadModel(resourceLocation: string) {
       textureSize,
     }
 
-    // setCachedModelData(key, newModelData, isBlockShapedItemModel)
+    // setCachedModelData(key, newModelData)
     modelDataCache.set(key, {
       data: newModelData,
-      isBlockShapedItemModel,
     })
-    return { data: newModelData, isBlockShapedItemModel }
+    return { data: newModelData }
   })
 }

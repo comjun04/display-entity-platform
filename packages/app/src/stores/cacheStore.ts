@@ -18,16 +18,11 @@ type CacheStoreState = {
     string,
     {
       data: ModelData
-      isBlockShapedItemModel: boolean
     }
   >
   modelDataLoading: Set<string>
   loadModelData: (resourceLocation: string) => Promise<void>
-  setModelData: (
-    resourceLocation: string,
-    data: ModelData,
-    isBlockShapedItemModel: boolean,
-  ) => void
+  setModelData: (resourceLocation: string, data: ModelData) => void
 
   croppedTextureDataUrls: Record<string, string>
   setCroppedTextureDataUrl: (
@@ -81,12 +76,12 @@ export const useCacheStore = create<CacheStoreState>()(
         state.modelDataLoading.delete(resourceLocation)
       })
     },
-    setModelData: (resourceLocation, data, isBlockShapedItemModel) =>
+    setModelData: (resourceLocation, data) =>
       set((state) => {
         const modelData = state.modelData[resourceLocation]
 
         if (modelData == null) {
-          state.modelData[resourceLocation] = { data, isBlockShapedItemModel }
+          state.modelData[resourceLocation] = { data }
         }
       }),
 
