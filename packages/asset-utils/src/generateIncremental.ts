@@ -20,7 +20,7 @@ import { IconAtlasGeneratorConfig, VersionMetadata } from '@depl/shared'
 import {
   blockRenderablesRescanList as blockRenderablesRescanListAll,
   blockstatesDefaultValues,
-  renderableBlockEntityModelTextures,
+  renderableEntityModelTextures,
 } from './constants'
 import {
   downloadAssets,
@@ -209,7 +209,7 @@ for (const versionToDownload of versions) {
         /^assets\/minecraft\/(blockstates|items|models|font|textures\/(block|colormap|entity\/player|font|item))\//.test(
           f.path,
         )) ||
-      renderableBlockEntityModelTextures.includes(f.path),
+      renderableEntityModelTextures.includes(f.path),
   )
   let fileExtractSkipCount = 0
   for (const file of filesToExtract) {

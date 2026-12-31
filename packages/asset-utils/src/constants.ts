@@ -153,7 +153,7 @@ export const blockstatesDefaultValues: Record<
   },
 }
 
-export const renderableBlockEntityModelTextures = [
+export const renderableEntityModelTextures = [
   'chest/normal', // chest
   'chest/trapped', // trapped_chest
   'chest/ender', // ender_chest
@@ -226,6 +226,9 @@ export const renderableBlockEntityModelTextures = [
   'copper_golem/exposed_copper_golem',
   'copper_golem/weathered_copper_golem',
   'copper_golem/oxidized_copper_golem',
+
+  // item/trident (trident_in_hand)
+  'trident',
 ].map(
   (resourceLocation) =>
     `assets/minecraft/textures/entity/${resourceLocation}.png`,

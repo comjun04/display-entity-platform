@@ -215,6 +215,10 @@ export const useItemsModel = (
                   return [modelResourceLocation]
                 }
 
+                case 'minecraft:trident': {
+                  return [model.base]
+                }
+
                 default:
                   logger.warn(
                     `Unhandled minecraft:special model type: ${model.model.type}`,

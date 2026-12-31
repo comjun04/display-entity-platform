@@ -17,7 +17,7 @@ import {
 import { VersionMetadata } from '@depl/shared'
 import {
   blockstatesDefaultValues,
-  renderableBlockEntityModelTextures,
+  renderableEntityModelTextures,
 } from './constants'
 import { downloadAssets, downloadSharedAssets } from './cdn'
 
@@ -93,7 +93,7 @@ const filesToExtract = zip.files.filter(
   (f) =>
     /^assets\/minecraft\/(blockstates|models|font|textures\/(block|colormap|entity\/player|font|item))\//.test(
       f.path,
-    ) || renderableBlockEntityModelTextures.includes(f.path),
+    ) || renderableEntityModelTextures.includes(f.path),
 )
 for await (const file of filesToExtract) {
   const dirPath = file.path.split('/').slice(0, -1).join('/')
