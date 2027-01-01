@@ -1,5 +1,5 @@
 {
-	"parent": "block/template_skull",
+	"parent": "block/template_skull_64x32",
 	"textures": {
 		"0": "entity/skeleton/skeleton",
 		"particle": "entity/skeleton/skeleton"

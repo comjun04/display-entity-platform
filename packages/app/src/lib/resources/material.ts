@@ -12,11 +12,8 @@ import { getTextureColor } from '@/lib/utils'
 import { useCacheStore } from '@/stores/cacheStore'
 import { useProjectStore } from '@/stores/projectStore'
 
-import { getLogger } from '../logger'
-import { AssetFileInfosCache } from './assetFileInfo'
 import { stripSecondHeadLayer } from './player-head'
-
-const logger = getLogger('resources/material')
+import { getTextureSource, loadTextureFrame } from './texture-source'
 
 const materialLoadMutexMap = new Map<string, Mutex>()
 
@@ -44,6 +41,13 @@ type TextureData =
 
 const MaterialCache = new Map<string, MeshStandardMaterial>()
 
+type TextureSource = Awaited<ReturnType<typeof getTextureSource>>
+
+function getVanillaTextureKey(source: TextureSource, size?: [number, number]) {
+  // A metadata-only update can change the preview without changing the PNG.
+  return `${source.imageUrl};${source.metadataUrl ?? ''};${size?.join('x') ?? 'auto'}`
+}
+
 export type LoadMaterialArgs = {
   textureData: TextureData
   modelResourceLocation: string
@@ -68,7 +72,10 @@ export async function loadMaterial({
   )
 
   if (textureData.type === 'vanilla' || textureData.playerHead.baked) {
-    const textureFileFromVersion = await getTextureFileFromVersion(textureData)
+    const source =
+      textureData.type === 'vanilla'
+        ? await getTextureSource(textureData.resourceLocation)
+        : undefined
 
     let materialKey: string
     if (textureData.type === 'player_head') {
@@ -79,7 +86,7 @@ export async function loadMaterial({
       }
     } else {
       // Different crops of the same source image are distinct textures.
-      materialKey = `${textureFileFromVersion};${textureData.resourceLocation};${textureData.size?.join('x') ?? '16x16'};${textureColor}`
+      materialKey = `${getVanillaTextureKey(source!, textureData.size)};${textureColor}`
     }
 
     // 동시에 여러 번 로딩하지 않도록 key값을 기준으로 lock을 구현
@@ -96,7 +103,7 @@ export async function loadMaterial({
         }
       }
 
-      const material = await makeMaterial(textureData, textureColor)
+      const material = await makeMaterial(textureData, textureColor, source)
 
       MaterialCache.set(materialKey, material)
       return { material, materialKey }
@@ -112,6 +119,7 @@ const textureLoader = new TextureLoader()
 export async function makeMaterial(
   textureData: TextureData,
   textureColor: number,
+  source?: TextureSource,
 ) {
   // process texture
 
@@ -126,7 +134,7 @@ export async function makeMaterial(
     texture.needsUpdate = true
     texture.flipY = true
   } else {
-    const { dataUrl } = await loadTextureImage(textureData)
+    const { dataUrl } = await loadTextureImage(textureData, source)
     texture = await textureLoader.loadAsync(dataUrl)
   }
 
@@ -150,26 +158,11 @@ export async function makeMaterial(
   return material
 }
 
-async function getTextureFileFromVersion(textureData: TextureData) {
-  let textureFileFromVersion = ''
-  if (textureData.type === 'vanilla') {
-    const assetFileInfo = await AssetFileInfosCache.instance.fetchFileInfo(
-      `/assets/minecraft/textures/${textureData.resourceLocation}.png`,
-    )
-    if (assetFileInfo == null) {
-      throw new Error(
-        `Cannot get info of texture asset file ${textureData.resourceLocation}`,
-      )
-    }
-
-    textureFileFromVersion = assetFileInfo.fromVersion
-  }
-
-  return textureFileFromVersion
-}
-
 const imageLoader = new ImageLoader()
-export async function loadTextureImage(textureData: TextureData) {
+export async function loadTextureImage(
+  textureData: TextureData,
+  source?: TextureSource,
+) {
   if (textureData.type === 'player_head' && !textureData.playerHead.baked) {
     throw new Error(
       'Loading unbaked player_head texture is not supported. Consider using raw pixel array.',
@@ -179,7 +172,6 @@ export async function loadTextureImage(textureData: TextureData) {
   const { croppedTextureDataUrls, setCroppedTextureDataUrl } =
     useCacheStore.getState()
 
-  const textureFileFromVersion = await getTextureFileFromVersion(textureData)
   let textureKey: string
   if (textureData.type === 'player_head') {
     if (textureData.playerHead.baked) {
@@ -188,61 +180,60 @@ export async function loadTextureImage(textureData: TextureData) {
       throw new Error('This should not happen')
     }
   } else {
-    textureKey = `${textureFileFromVersion};${textureData.resourceLocation};${textureData.size?.join('x') ?? '16x16'}`
+    source ??= await getTextureSource(textureData.resourceLocation)
+    textureKey = getVanillaTextureKey(source, textureData.size)
   }
+  const textureFileFromVersion = source?.imageVersion ?? ''
 
   let cachedCroppedTextureDataUrl = croppedTextureDataUrls[textureKey]
   if (cachedCroppedTextureDataUrl == null) {
-    let imageUrl: string
-    if (textureData.type === 'player_head') {
-      if (textureData.playerHead.baked) {
-        // minecraft texture url can be provided as http:
-        // so to prevent mixed content error/warning, match protocol with current page
-        imageUrl = matchUrlProtocolWithCurrentPage(textureData.playerHead.url)
-      } else {
-        throw new Error('This should not happen')
-      }
-    } else {
-      imageUrl = await AssetFileInfosCache.instance.makeFullFileUrl(
-        `/assets/minecraft/textures/${textureData.resourceLocation}.png`,
+    const frame = source == null ? undefined : await loadTextureFrame(source)
+    let img: HTMLImageElement
+    if (frame != null) {
+      img = frame.image
+    } else if (
+      textureData.type === 'player_head' &&
+      textureData.playerHead.baked
+    ) {
+      // minecraft texture url can be provided as http:
+      // so to prevent mixed content error/warning, match protocol with current page
+      img = await imageLoader.loadAsync(
+        matchUrlProtocolWithCurrentPage(textureData.playerHead.url),
       )
+    } else {
+      throw new Error('Texture source is unavailable')
     }
-
-    const img = await imageLoader.loadAsync(imageUrl)
 
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')!
 
-    // use provided textureSize value as canvas size
+    // When provided, textureSize sets the UV canvas size independently of the frame.
     // because some block entities have non-1:1 scale texture size
     // despite this field is not defined officially, it is used in blockbench and easy to maintain
     const textureSize =
-      textureData.type === 'vanilla' ? (textureData.size ?? [16, 16]) : [64, 64]
-
-    const { width: imgWidth } = img
-    if (imgWidth < textureSize[0]) {
-      logger.warn(
-        'loadTextureImage(): image width is smaller than provided textureSize width',
-        textureData,
-      )
-    }
-
-    // 애니메이션이 있는 블록들은 세로로 각 애니메이션 프레임을 붙여놨으므로
-    // 맨 처음 프레임만 잘라서 로드
+      textureData.type === 'vanilla'
+        ? (textureData.size ?? [
+            frame?.width ?? img.width,
+            frame?.height ?? img.height,
+          ])
+        : [64, 64]
 
     canvas.width = textureSize[0]
     canvas.height = textureSize[1]
 
+    // A frame can sit inside a larger sheet. Clip it before drawing into the UV canvas.
+    const width = Math.min(frame?.width ?? img.width, canvas.width)
+    const height = Math.min(frame?.height ?? img.height, canvas.height)
     ctx.drawImage(
       img,
+      frame?.x ?? 0,
+      frame?.y ?? 0,
+      width,
+      height,
       0,
       0,
-      canvas.width,
-      canvas.height,
-      0,
-      0,
-      canvas.width,
-      canvas.height,
+      width,
+      height,
     )
 
     if (

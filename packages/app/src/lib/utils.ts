@@ -3,7 +3,7 @@ import { satisfies as semverSatisfies } from 'compare-versions'
 import { twMerge } from 'tailwind-merge'
 
 import type { ModelElement, ModelFaceKey } from '../types/base'
-import { AssetFileInfosCache } from './resources/assetFileInfo'
+import { getTextureSource, loadTextureFrame } from './resources/texture-source'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -105,14 +105,9 @@ export async function generateBuiltinItemModel(
     ],
   }
 
-  const textureImage = new Image()
-  textureImage.crossOrigin = 'anonymous'
-  textureImage.src = await AssetFileInfosCache.instance.makeFullFileUrl(
-    `/assets/minecraft/textures/${textureResourceLocation}.png`,
+  const frame = await loadTextureFrame(
+    await getTextureSource(textureResourceLocation),
   )
-  await new Promise((resolve) => {
-    textureImage.onload = resolve
-  })
 
   const canvas = document.createElement('canvas')
   // willReadFrequently: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
@@ -123,7 +118,18 @@ export async function generateBuiltinItemModel(
   canvas.width = width
   canvas.height = height
 
-  ctx.drawImage(textureImage, 0, 0, 16, 16, 0, 0, 16, 16)
+  // The generated item's edge geometry must sample the same frame as its material.
+  ctx.drawImage(
+    frame.image,
+    frame.x,
+    frame.y,
+    frame.width,
+    frame.height,
+    0,
+    0,
+    width,
+    height,
+  )
 
   const checkPixelEmpty = (x: number, y: number) => {
     if (x < 0 || x > width) return true
