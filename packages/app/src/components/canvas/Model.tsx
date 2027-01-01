@@ -1,5 +1,5 @@
 import { invalidate } from '@react-three/fiber'
-import { type FC, useEffect, useRef, useState } from 'react'
+import { type FC, type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   DataTexture,
   Euler,
@@ -20,7 +20,10 @@ import {
   generateModelMeshIngredients,
   makeItemDisplayRotation,
 } from '@/lib/resources/modelMesh'
-import { stripSecondHeadLayer } from '@/lib/resources/player-head'
+import {
+  DefaultPlayerHeadTexture,
+  stripSecondHeadLayer,
+} from '@/lib/resources/player-head'
 import { stripMinecraftPrefix } from '@/lib/utils'
 import { useProjectStore } from '@/stores/projectStore'
 import type {
@@ -36,6 +39,7 @@ type ModelNewProps = {
   displayType?: ModelDisplayPositionKey
   xRotation?: number
   yRotation?: number
+  children?: ReactNode
   playerHeadData?: {
     textureData: NonNullable<PlayerHeadProperties['texture']>
     showSecondLayer: boolean
@@ -63,6 +67,7 @@ const Model: FC<ModelNewProps> = ({
   xRotation = 0,
   yRotation = 0,
   playerHeadData,
+  children,
 }) => {
   const mergedMeshRef = useRef<Mesh>()
   const [meshLoaded, setMeshLoaded] = useState(false)
@@ -173,10 +178,7 @@ const Model: FC<ModelNewProps> = ({
                         showSecondLayer: playerHeadData.showSecondLayer,
                       },
                 }
-              : {
-                  type: 'vanilla',
-                  resourceLocation: 'entity/player/slim/steve',
-                },
+              : DefaultPlayerHeadTexture,
             0xffffff,
           )
 
@@ -335,7 +337,7 @@ const Model: FC<ModelNewProps> = ({
 
   if (!meshLoaded) return null
 
-  return <primitive object={mergedMeshRef.current!} />
+  return <primitive object={mergedMeshRef.current!}>{children}</primitive>
 }
 
 export default Model

@@ -1,9 +1,14 @@
 import { Grid } from '@react-three/drei'
-import { type FC, useMemo } from 'react'
-import { MathUtils } from 'three'
+import type { ThreeEvent } from '@react-three/fiber'
+import { type FC, useMemo, useRef } from 'react'
+import { type Group, MathUtils, Mesh, Raycaster } from 'three'
 
 import { setIDEntityPlayerHeadProperties } from '@/lib/entities'
 import { loadTextureImage } from '@/lib/resources/material'
+import {
+  DefaultPlayerHeadTexture,
+  pickPlayerHeadPixel,
+} from '@/lib/resources/player-head'
 import { useDisplayEntityStore } from '@/stores/displayEntityStore'
 import { type HeadPainterLayer, useEditorStore } from '@/stores/editorStore'
 import { useHistoryStore } from '@/stores/historyStore'
@@ -16,15 +21,13 @@ import type {
 interface SideProps {
   face: ModelFaceKey
   layer: HeadPainterLayer
-  disabled?: boolean
-  handlePaint: (side: ModelFaceKey, x: number, y: number) => void
-  handlePointerDown: (face: ModelFaceKey, x: number, y: number) => void
-  handlePointerMove: (face: ModelFaceKey, x: number, y: number) => void
+  handlePaint: (event: ThreeEvent<MouseEvent>) => void
+  handlePointerDown: (event: ThreeEvent<PointerEvent>) => void
+  handlePointerMove: (event: ThreeEvent<PointerEvent>) => void
 }
 const Side: FC<SideProps> = ({
   face,
   layer,
-  disabled = false,
   handlePaint,
   handlePointerDown,
   handlePointerMove,
@@ -83,10 +86,6 @@ const Side: FC<SideProps> = ({
     }
   }, [face])
 
-  const getPixelIntegerPos = (pos: number) => {
-    return Math.floor(((pos + layerSize / 2) / layerSize) * 8)
-  }
-
   return (
     <group position={groupPosition} rotation={groupRotation}>
       <Grid
@@ -98,36 +97,9 @@ const Side: FC<SideProps> = ({
       />
       <mesh
         rotation={innerMeshRotation}
-        onClick={(evt) => {
-          if (disabled) return
-
-          const localPos = evt.object.worldToLocal(evt.point.clone())
-          handlePaint(
-            face,
-            getPixelIntegerPos(localPos.x),
-            getPixelIntegerPos(localPos.y),
-          )
-        }}
-        onPointerDown={(evt) => {
-          if (disabled) return
-
-          const localPos = evt.object.worldToLocal(evt.point.clone())
-          handlePointerDown(
-            face,
-            getPixelIntegerPos(localPos.x),
-            getPixelIntegerPos(localPos.y),
-          )
-        }}
-        onPointerMove={(evt) => {
-          if (disabled) return
-
-          const localPos = evt.object.worldToLocal(evt.point.clone())
-          handlePointerMove(
-            face,
-            getPixelIntegerPos(localPos.x),
-            getPixelIntegerPos(localPos.y),
-          )
-        }}
+        onClick={handlePaint}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
       >
         <planeGeometry args={gridSize} />
         <meshBasicMaterial transparent opacity={0} alphaTest={0.01} />
@@ -147,9 +119,19 @@ const PlayerHeadPainter: FC<PlayerHeadPainterProps> = ({
   disabled = false,
 }) => {
   const headPainterLayer = useEditorStore((state) => state.headPainter.layer)
+  const painterRef = useRef<Group>(null)
+  const raycaster = useMemo(() => new Raycaster(), [])
 
-  const handlePaint = (side: ModelFaceKey, x: number, y: number) => {
-    // console.log(side, x, y)
+  const pickPixel = (event: ThreeEvent<MouseEvent>) => {
+    const mesh = painterRef.current?.parent
+    if (disabled || !(mesh instanceof Mesh)) return
+    // The grid indicates the brush area. The rendered mesh owns the actual skin UVs.
+    raycaster.ray.copy(event.ray)
+    return pickPlayerHeadPixel(raycaster, mesh, headPainterLayer === 'second')
+  }
+
+  const paintPixel = (pixelX: number, pixelY: number) => {
+    // console.log(pixelX, pixelY)
 
     const f = async () => {
       const canvas = document.createElement('canvas')
@@ -178,10 +160,7 @@ const PlayerHeadPainter: FC<PlayerHeadPainterProps> = ({
           })) // no resource fromVersion required on player_head
         } else {
           // load default steve texture to canvas
-          ;({ image } = await loadTextureImage({
-            type: 'vanilla',
-            resourceLocation: 'entity/player/slim/steve',
-          }))
+          ;({ image } = await loadTextureImage(DefaultPlayerHeadTexture))
         }
 
         // load it to canvas
@@ -189,51 +168,10 @@ const PlayerHeadPainter: FC<PlayerHeadPainterProps> = ({
       }
 
       const {
-        headPainter: { brushColor, layer },
+        headPainter: { brushColor },
       } = useEditorStore.getState()
 
       // draw
-      let baseX: number
-      let baseY: number
-      switch (side) {
-        case 'up':
-          baseX = 8
-          baseY = 0
-          break
-
-        case 'down':
-          baseX = 16
-          baseY = 0
-          break
-
-        case 'east':
-          baseX = 0
-          baseY = 8
-          break
-
-        case 'south':
-          baseX = 8
-          baseY = 8
-          break
-
-        case 'west':
-          baseX = 16
-          baseY = 8
-          break
-
-        case 'north':
-          baseX = 24
-          baseY = 8
-          break
-      }
-      if (layer === 'second') {
-        baseX += 32
-      }
-
-      const shouldFlipY = side !== 'down'
-      const pixelX = baseX + x
-      const pixelY = baseY + (shouldFlipY ? 7 - y : y)
-
       const brushColor_R = (brushColor >>> 16) & 0xff
       const brushColor_G = (brushColor >>> 8) & 0xff
       const brushColor_B = brushColor & 0xff
@@ -279,7 +217,17 @@ const PlayerHeadPainter: FC<PlayerHeadPainterProps> = ({
     f().catch(console.error)
   }
 
-  const handlePointerDown = (face: ModelFaceKey, x: number, y: number) => {
+  const handlePaint = (event: ThreeEvent<MouseEvent>) => {
+    const pixel = pickPixel(event)
+    if (pixel == null) return
+    event.stopPropagation()
+    paintPixel(pixel.x, pixel.y)
+  }
+
+  const handlePointerDown = (event: ThreeEvent<PointerEvent>) => {
+    const pixel = pickPixel(event)
+    if (pixel == null) return
+    event.stopPropagation()
     useEditorStore.getState().headPainter.setNowPainting(true)
     useHistoryStore
       .getState()
@@ -288,10 +236,10 @@ const PlayerHeadPainter: FC<PlayerHeadPainterProps> = ({
         playerHeadProperties.texture,
       )
 
-    handlePaint(face, x, y)
+    paintPixel(pixel.x, pixel.y)
   }
-  const handlePointerMove = (face: ModelFaceKey, x: number, y: number) => {
-    // handlePaint() loads texture as image and processes it when not unbaked state
+  const handlePointerMove = (event: ThreeEvent<PointerEvent>) => {
+    // paintPixel() loads texture as image and processes it when not unbaked state
     // which lags if we call multiple times
     // since pointermove event can be called multiple times when mouse/touchpoint moves, so just block it
     if (playerHeadProperties.texture?.baked !== false) return
@@ -306,18 +254,21 @@ const PlayerHeadPainter: FC<PlayerHeadPainterProps> = ({
           entityId,
           playerHeadProperties.texture,
         )
-      handlePaint(face, x, y)
+      handlePaint(event)
     }
   }
 
   return (
     // set group scale to 0 when disabled to prevent interfering with parent group bounding box calculation
-    <group visible={!disabled} scale={disabled ? [0, 0, 0] : [1, 1, 1]}>
+    <group
+      ref={painterRef}
+      visible={!disabled}
+      scale={disabled ? [0, 0, 0] : [1, 1, 1]}
+    >
       {/* top */}
       <Side
         face="up"
         layer={headPainterLayer}
-        disabled={disabled}
         handlePaint={handlePaint}
         handlePointerDown={handlePointerDown}
         handlePointerMove={handlePointerMove}
@@ -327,27 +278,24 @@ const PlayerHeadPainter: FC<PlayerHeadPainterProps> = ({
       <Side
         face="down"
         layer={headPainterLayer}
-        disabled={disabled}
         handlePaint={handlePaint}
         handlePointerDown={handlePointerDown}
         handlePointerMove={handlePointerMove}
       />
 
-      {/* front (south) */}
+      {/* front/south-facing grid after the default 1.20+ item rotation */}
       <Side
         face="south"
         layer={headPainterLayer}
-        disabled={disabled}
         handlePaint={handlePaint}
         handlePointerDown={handlePointerDown}
         handlePointerMove={handlePointerMove}
       />
 
-      {/* back (north) */}
+      {/* back/north-facing grid after the default 1.20+ item rotation */}
       <Side
         face="north"
         layer={headPainterLayer}
-        disabled={disabled}
         handlePaint={handlePaint}
         handlePointerDown={handlePointerDown}
         handlePointerMove={handlePointerMove}
@@ -357,7 +305,6 @@ const PlayerHeadPainter: FC<PlayerHeadPainterProps> = ({
       <Side
         face="east"
         layer={headPainterLayer}
-        disabled={disabled}
         handlePaint={handlePaint}
         handlePointerDown={handlePointerDown}
         handlePointerMove={handlePointerMove}
@@ -367,7 +314,6 @@ const PlayerHeadPainter: FC<PlayerHeadPainterProps> = ({
       <Side
         face="west"
         layer={headPainterLayer}
-        disabled={disabled}
         handlePaint={handlePaint}
         handlePointerDown={handlePointerDown}
         handlePointerMove={handlePointerMove}

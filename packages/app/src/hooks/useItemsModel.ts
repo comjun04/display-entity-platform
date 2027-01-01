@@ -12,11 +12,13 @@ import type { ItemsModel } from '@/types/items-model'
 
 const logger = getLogger('useItemsModel()')
 
-// The legacy baked head already uses the editor's upright, centered basis.
-// Convert it back to the input basis expected by the vanilla item pose.
-const LegacyPlayerHeadBasis = new Matrix4().makeTranslation(0.5, 0.5, 0.5)
+// The baked head puts the face UV on -Z. Reorient it to vanilla's +Z
+// input basis before the additional item-display rotation in 1.20+.
+const LegacyPlayerHeadBasis = new Matrix4()
+  .makeScale(-1, 1, -1)
+  .setPosition(0.5, 0.5, 0.5)
 const NativePlayerHeadBasis = new Matrix4()
-  .makeScale(1, -1, -1)
+  .makeScale(-1, -1, 1)
   .setPosition(0, -0.5, 0)
 
 type ResolvedItemModel = {

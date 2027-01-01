@@ -78,7 +78,8 @@ export async function loadMaterial({
         throw new Error('This should not happen')
       }
     } else {
-      materialKey = `${textureFileFromVersion};${textureData.resourceLocation};${textureColor}`
+      // Different crops of the same source image are distinct textures.
+      materialKey = `${textureFileFromVersion};${textureData.resourceLocation};${textureData.size?.join('x') ?? '16x16'};${textureColor}`
     }
 
     // 동시에 여러 번 로딩하지 않도록 key값을 기준으로 lock을 구현
@@ -187,7 +188,7 @@ export async function loadTextureImage(textureData: TextureData) {
       throw new Error('This should not happen')
     }
   } else {
-    textureKey = `${textureFileFromVersion};${textureData.resourceLocation}`
+    textureKey = `${textureFileFromVersion};${textureData.resourceLocation};${textureData.size?.join('x') ?? '16x16'}`
   }
 
   let cachedCroppedTextureDataUrl = croppedTextureDataUrls[textureKey]
@@ -262,8 +263,8 @@ export async function loadTextureImage(textureData: TextureData) {
       textureFileFromVersion,
     }
   } else {
-    const img = new Image()
-    img.src = cachedCroppedTextureDataUrl
+    // The painter draws the cached image to canvas as soon as this call resolves.
+    const img = await imageLoader.loadAsync(cachedCroppedTextureDataUrl)
     return {
       image: img,
       dataUrl: cachedCroppedTextureDataUrl,

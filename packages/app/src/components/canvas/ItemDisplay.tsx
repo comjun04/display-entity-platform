@@ -147,17 +147,18 @@ const ItemDisplay: FC<ItemDisplayProps> = ({
                 entityKind="item"
                 displayType={thisEntityDisplay ?? undefined}
                 playerHeadData={playerHeadData}
-              />
+              >
+                {resourceLocation === 'item/player_head' &&
+                  thisEntityPlayerHeadProperties != null && (
+                    <PlayerHeadPainter
+                      entityId={id}
+                      playerHeadProperties={thisEntityPlayerHeadProperties}
+                      disabled={!headPainterEnabled}
+                    />
+                  )}
+              </MemoizedModel>
             ))}
       </group>
-
-      {thisEntityPlayerHeadProperties != null && (
-        <PlayerHeadPainter
-          entityId={id}
-          playerHeadProperties={thisEntityPlayerHeadProperties}
-          disabled={!headPainterEnabled}
-        />
-      )}
     </zeroScaledGroup>
   )
 }

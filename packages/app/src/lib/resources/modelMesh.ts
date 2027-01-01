@@ -22,6 +22,7 @@ import type {
 
 import { getLogger } from '../logger'
 import { loadMaterial } from './material'
+import { DefaultPlayerHeadTexture } from './player-head'
 
 const logger = getLogger('ResourceLoader/modelMesh')
 
@@ -151,9 +152,8 @@ export async function loadModelMaterials({
                 }
               : {
                   // fallback
-                  type: 'vanilla',
-                  resourceLocation: 'entity/player/slim/steve',
-                  size: textureSize ?? [64, 64],
+                  ...DefaultPlayerHeadTexture,
+                  size: textureSize ?? DefaultPlayerHeadTexture.size,
                 }
           : {
               // not player_head
@@ -267,9 +267,8 @@ export async function generateModelMeshIngredients({
                 }
               : {
                   // fallback
-                  type: 'vanilla',
-                  resourceLocation: 'entity/player/slim/steve',
-                  size: textureSize ?? [64, 64],
+                  ...DefaultPlayerHeadTexture,
+                  size: textureSize ?? DefaultPlayerHeadTexture.size,
                 }
           : {
               // not player_head
