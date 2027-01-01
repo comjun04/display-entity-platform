@@ -21,6 +21,12 @@ const NativePlayerHeadBasis = new Matrix4()
   .makeScale(-1, -1, 1)
   .setPosition(0, -0.5, 0)
 
+// The baked box uses block coordinates. The native item transform expects
+// coordinates centered on X/Z with the box's base at Y=1.5 and Y pointing down.
+const NativeShulkerBoxBasis = new Matrix4()
+  .makeScale(1, -1, -1)
+  .setPosition(-0.5, 1.5, 0.5)
+
 type ResolvedItemModel = {
   resourceLocation: string
   transformation?: Matrix4
@@ -229,6 +235,22 @@ export const useItemsModel = (
 
                 case 'minecraft:conduit': {
                   return resolve('minecraft:item/conduit')
+                }
+
+                case 'minecraft:shulker_box': {
+                  // The existing closed model already matches the older item pose.
+                  if (
+                    transformation != null &&
+                    model.transformation != null &&
+                    semverSatisfies(targetGameVersion, '>=26.1')
+                  ) {
+                    transformation = transformation
+                      .clone()
+                      .multiply(NativeShulkerBoxBasis)
+                  }
+                  // Choose the colored model from the item ID even when the definition shares a base.
+                  const shulkerItem = stripMinecraftPrefix(itemType)
+                  return resolve(`minecraft:item/${shulkerItem}`)
                 }
 
                 case 'minecraft:copper_golem_statue': {
