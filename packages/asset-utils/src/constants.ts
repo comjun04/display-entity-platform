@@ -226,6 +226,10 @@ export const renderableEntityModelTextures = [
   'copper_golem/exposed_copper_golem',
   'copper_golem/weathered_copper_golem',
   'copper_golem/oxidized_copper_golem',
+  // Minecraft 26.1 renamed the oxidation textures without changing the base name.
+  'copper_golem/copper_golem_exposed',
+  'copper_golem/copper_golem_weathered',
+  'copper_golem/copper_golem_oxidized',
 
   // item/trident (trident_in_hand)
   'trident',

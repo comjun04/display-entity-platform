@@ -21,9 +21,9 @@ const NativePlayerHeadBasis = new Matrix4()
   .makeScale(-1, -1, 1)
   .setPosition(0, -0.5, 0)
 
-// The baked box uses block coordinates. The native item transform expects
-// coordinates centered on X/Z with the box's base at Y=1.5 and Y pointing down.
-const NativeShulkerBoxBasis = new Matrix4()
+// The baked shulker box and statue use block coordinates. Their native item
+// transforms expect X/Z centered, with the base at Y=1.5 and Y pointing down.
+const NativeBlockItemBasis = new Matrix4()
   .makeScale(1, -1, -1)
   .setPosition(-0.5, 1.5, 0.5)
 
@@ -246,7 +246,7 @@ export const useItemsModel = (
                   ) {
                     transformation = transformation
                       .clone()
-                      .multiply(NativeShulkerBoxBasis)
+                      .multiply(NativeBlockItemBasis)
                   }
                   // Choose the colored model from the item ID even when the definition shares a base.
                   const shulkerItem = stripMinecraftPrefix(itemType)
@@ -254,7 +254,11 @@ export const useItemsModel = (
                 }
 
                 case 'minecraft:copper_golem_statue': {
-                  const regex = semverSatisfies(targetGameVersion, '>=26.1')
+                  const usesNativeBasis = semverSatisfies(
+                    targetGameVersion,
+                    '>=26.1',
+                  )
+                  const regex = usesNativeBasis
                     ? /^.+\/copper_golem(?:_(\w+))?\.png$/g // 26.1+ copper_golem_<type>
                     : /^.+\/(?:(\w+)_)?copper_golem\.png$/g // ~1.21.11 <type>_copper_golem
                   const match = regex.exec(model.model.texture)
@@ -285,6 +289,12 @@ export const useItemsModel = (
 
                   const text =
                     copperGolemType.length > 0 ? copperGolemType + '_' : ''
+                  // Vanilla applies the statue transform on the parent pose selector.
+                  if (usesNativeBasis && transformation != null) {
+                    transformation = transformation
+                      .clone()
+                      .multiply(NativeBlockItemBasis)
+                  }
                   return resolve(`minecraft:item/${text}copper_golem_statue`)
                 }
 

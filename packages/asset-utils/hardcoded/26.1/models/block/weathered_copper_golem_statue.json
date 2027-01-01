@@ -1,0 +1,7 @@
+{
+	"parent": "minecraft:block/copper_golem_statue",
+	"textures": {
+		"0": "entity/copper_golem/copper_golem_weathered",
+		"particle": "entity/copper_golem/copper_golem_weathered"
+	}
+}
