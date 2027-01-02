@@ -526,7 +526,7 @@ for (const versionToDownload of versions) {
   // write version metadata.json
   console.log('Writing metadata.json')
   const versionMetadata: VersionMetadata = {
-    version: 2,
+    version: ResourceVersion,
     incremental: true,
     gameVersion: versionId,
     sharedAssets: {
